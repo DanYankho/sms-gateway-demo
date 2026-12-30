@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SMS Reporting Gateway Demo · Danford Mponda</title>
+  <meta name="description" content="Browser demo of an SMS gateway that collects meeting reports from village savings groups. Try it as a web form or as an SMS simulator. Fictional data.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='.9em' font-size='90' text-anchor='middle'%3E📱%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy-900: #0a1623; --navy-800: #0f2038; --navy-700: #16304f;
+      --gold: #c8b27c; --gold-d: #8f7637; --cream: #f2f0ec; --card: #ffffff;
+      --ink: #14233a; --muted: #5b6b80; --line: #dcd8cf;
+      --ok: #2c7a58; --err: #b3412f; --warn: #946200;
+      --serif: "Playfair Display", Georgia, serif;
+      --sans: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { height: 100%; }
+    body { margin: 0; display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden;
+           background: var(--cream); color: var(--ink); font: 400 16px/1.45 var(--sans); -webkit-text-size-adjust: 100%; }
+    button, input, select { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+    a { color: var(--gold); }
+
+    /* top bar */
+    .bar { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 8px 16px; background: var(--navy-900); color: #fff; }
+    .brand { font: 700 1.05rem/1 var(--serif); margin-right: auto; white-space: nowrap; }
+    .views { display: flex; gap: 4px; }
+    .views button { background: transparent; border: 0; border-bottom: 3px solid transparent; color: #b9c6d8; padding: 6px 10px; cursor: pointer; font-weight: 500; }
+    .views button[aria-current="page"] { color: #fff; border-color: var(--gold); font-weight: 700; }
+    .engine { font-size: .78rem; color: #b9c6d8; border: 1px solid #36557d; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+    .engine.ready { color: #9fe0be; border-color: #2c7a58; }
+    .engine.error { color: #ffb4a6; border-color: var(--err); }
+    details.dc { position: relative; }
+    details.dc summary { list-style: none; cursor: pointer; font-size: .85rem; border: 1px solid #36557d; border-radius: 8px; padding: 5px 10px; color: #dfe7f2; }
+    details.dc summary::-webkit-details-marker { display: none; }
+    details.dc[open] summary { background: var(--navy-700); }
+    .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; background: var(--navy-800); border: 1px solid #36557d; border-radius: 12px; padding: 12px; width: 260px; display: grid; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+    .menu label { font-size: .82rem; color: #b9c6d8; display: grid; gap: 4px; }
+    .menu select { background: var(--navy-700); border: 1px solid #2c4a70; color: #fff; border-radius: 8px; padding: 7px 10px; }
+    .btn-ghost { background: transparent; border: 1px solid #36557d; color: #dfe7f2; border-radius: 8px; padding: 7px 12px; cursor: pointer; font-size: .85rem; text-align: left; }
+    .btn-ghost:hover { background: var(--navy-700); }
+    .loadbar { flex: none; height: 3px; background: var(--navy-700); overflow: hidden; }
+    .loadbar::after { content: ""; display: block; height: 100%; width: 35%; background: var(--gold); animation: slide 1.4s ease-in-out infinite; }
+    @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+    @media (prefers-reduced-motion: reduce) { .loadbar::after { animation: none; width: 100%; opacity: .5; } }
+    .fatal { flex: none; background: #fbe4df; color: #6e1f12; border-bottom: 1px solid #e6b3a9; padding: 10px 16px; font-size: .92rem; }
+
+    /* stage */
+    main { flex: 1; min-height: 0; display: flex; justify-content: center; padding: 14px; }
+    .view { flex: 1; min-height: 0; width: 100%; max-width: 780px; display: flex; flex-direction: column; }
+    .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+    .panel-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px 0; }
+    .panel-head h2 { font: 700 1.2rem/1.25 var(--serif); margin: 0; }
+    .panel-head .sub { color: var(--muted); font-size: .82rem; }
+    .link-btn { background: none; border: 0; color: var(--navy-700); text-decoration: underline; cursor: pointer; font-size: .85rem; padding: 4px; white-space: nowrap; }
+    .panel-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 18px; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+    #form-body { justify-content: flex-start; padding-top: 22px; }
+    .panel-foot { flex: none; display: flex; gap: 10px; padding: 12px 18px 16px; border-top: 1px solid var(--line); background: #fcfbf9; }
+    .panel-foot:empty { display: none; }
+    .panel-foot .btn { flex: 1; }
+
+    ol.stepper { flex: none; list-style: none; display: flex; gap: 8px; margin: 12px 18px 0; padding: 0; }
+    ol.stepper li { flex: 1; font-size: .76rem; color: var(--muted); border-top: 4px solid var(--line); padding-top: 5px; }
+    ol.stepper li.active { color: var(--ink); font-weight: 700; border-color: var(--gold); }
+    ol.stepper li.done { color: var(--ok); border-color: var(--ok); }
+
+    h3 { font: 700 1.1rem/1.3 var(--sans); margin: 0; }
+    p { margin: 0; }
+    .hint { color: var(--muted); font-size: .9rem; }
+    .btn { background: var(--navy-800); color: #fff; border: 0; border-radius: 10px; padding: 12px 18px; font-weight: 700; cursor: pointer; }
+    .btn:hover:not(:disabled) { background: var(--navy-700); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn.gold { background: var(--gold); color: var(--navy-900); }
+    .btn.gold:hover:not(:disabled) { background: #d6c18f; }
+    .btn.plain { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+    .btn.plain:hover:not(:disabled) { background: var(--cream); }
+
+    /* chooser */
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 560px) { .choices { grid-template-columns: 1fr; } }
+    .choice { text-align: left; background: var(--cream); border: 2px solid var(--line); border-radius: 14px; padding: 16px; cursor: pointer; display: grid; gap: 4px; }
+    .choice:hover { border-color: var(--gold-d); background: #fff; }
+    .choice .ico { font-size: 1.7rem; line-height: 1; }
+    .choice strong { font-size: 1.05rem; }
+    .choice span.d { color: var(--muted); font-size: .88rem; }
+    .about { font-size: .85rem; color: var(--muted); }
+
+    /* form */
+    .lang-list { display: grid; gap: 10px; }
+    .lang-list button { text-align: left; background: var(--cream); border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; cursor: pointer; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; }
+    .lang-list button:hover { border-color: var(--gold-d); background: #fff; }
+    .lang-list small { font-weight: 400; color: var(--muted); }
+    select.big, .input-row input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: #fff; font-size: 1.05rem; }
+    .qmeta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; font-size: .82rem; color: var(--muted); }
+    .progress { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+    .progress span { display: block; height: 100%; background: var(--gold); transition: width .2s; }
+    .qtext { font: 700 1.15rem/1.35 var(--sans); }
+    .input-row { display: flex; }
+    .input-row .prefix { display: grid; place-items: center; padding: 0 14px; background: var(--cream); border: 1px solid var(--line); border-right: 0; border-radius: 10px 0 0 10px; color: var(--muted); font-weight: 700; font-size: .9rem; }
+    .input-row .prefix + input { border-radius: 0 10px 10px 0; }
+    .bad input { border-color: var(--err); }
+    .msg { color: var(--err); font-size: .88rem; }
+    .banner { border-radius: 12px; padding: 12px 14px; }
+    .banner.ok { background: #e6f3ec; border: 1px solid #b5dcc7; }
+    .banner.warn { background: #fbf1da; border: 1px solid #ecd398; }
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 4px 10px; }
+    .summary div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; background: var(--cream); border-radius: 8px; padding: 4px 10px; }
+    .summary dt { font-size: .8rem; color: var(--muted); }
+    .summary dd { margin: 0; font-weight: 700; font-size: .9rem; text-align: right; overflow-wrap: anywhere; }
+    dl { margin: 0; }
+    .menu a.btn-ghost { text-decoration: none; display: block; }
+    .about a { color: var(--navy-700); }
+
+    /* sms */
+    .thread { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; background: #ebe8e1; display: flex; flex-direction: column; gap: 8px; margin-top: 12px; border-top: 1px solid var(--line); }
+    .bubble { max-width: 86%; padding: 8px 12px; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .92rem; box-shadow: 0 1px 1px rgba(0,0,0,.06); }
+    .bubble.in { align-self: flex-start; background: #fff; border-bottom-left-radius: 4px; }
+    .bubble.out { align-self: flex-end; background: var(--gold); color: var(--navy-900); border-bottom-right-radius: 4px; }
+    .meta { display: block; margin-top: 4px; font-size: .72rem; color: var(--muted); }
+    .out .meta { color: #4d4120; }
+    .meta .warn { color: var(--warn); font-weight: 700; }
+    .note { align-self: center; max-width: 92%; text-align: center; font-size: .78rem; color: var(--muted); background: rgba(255,255,255,.65); border-radius: 999px; padding: 3px 12px; }
+    .compose { flex: none; display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); background: #fff; }
+    .compose input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 999px; padding: 10px 14px; }
+    .compose .btn { padding: 10px 18px; border-radius: 999px; }
+    @media (prefers-reduced-motion: no-preference) { .bubble, .note { animation: pop .18s ease-out; } }
+    @keyframes pop { from { opacity: 0; transform: translateY(4px); } }
+
+    /* reports */
+    .table-wrap { flex: 1; min-height: 0; overflow: auto; margin-top: 12px; border-top: 1px solid var(--line); }
+    table { border-collapse: collapse; width: 100%; font-size: .82rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    th { position: sticky; top: 0; background: #faf9f6; }
+    .empty { color: var(--muted); padding: 24px 18px; text-align: center; }
+
+    /* Smaller screens: tighten everything so each step fits without scrolling. */
+    @media (max-width: 520px) {
+      .bar { padding: 6px 10px; gap: 4px 8px; }
+      .brand .t, .views .long, details.dc .long { display: none; }
+      .views button { padding: 6px 8px; }
+      main { padding: 8px; }
+    }
+    @media (max-height: 700px) {
+      main { padding: 8px 10px; }
+      .panel-head { padding: 10px 14px 0; }
+      .panel-head h2 { font-size: 1.05rem; }
+      ol.stepper { margin: 8px 14px 0; }
+      ol.stepper li { font-size: .72rem; padding-top: 3px; }
+      .panel-body { padding: 10px 14px; gap: 8px; }
+      .panel-foot { padding: 8px 14px 10px; }
+      .btn { padding: 10px 16px; }
+      .qtext { font-size: 1.02rem; }
+      select.big, .input-row input { padding: 10px 12px; }
+      .hint { font-size: .84rem; }
+      .summary div { padding: 3px 10px; }
+      .banner { padding: 8px 12px; }
+      .lang-list { gap: 8px; }
+      .lang-list button { padding: 10px 14px; }
+    }
+    @media (max-height: 600px) {
+      .panel-body { padding: 8px 14px; gap: 6px; }
+      .summary { gap: 3px 10px; }
+      .summary div { padding: 2px 10px; }
+      .summary dd { font-size: .86rem; }
+      .banner { padding: 6px 12px; }
+    }
+    @media (max-height: 450px) {
+      ol.stepper, .qmeta, .panel-head .sub, #panel-form .hint { display: none; }
+      .banner { padding: 8px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <div class="brand"><span aria-hidden="true">📱</span><span class="t"> SMS Gateway Demo</span></div>
+    <nav class="views" aria-label="Sections">
+      <button id="nav-try" type="button" aria-current="page">Try it</button>
+      <button id="nav-reports" type="button"><span class="long">Saved </span>reports <span id="count"></span></button>
+    </nav>
+    <span class="engine" id="engine" role="status">Loading Python…</span>
+    <details class="dc" id="controls">
+      <summary aria-label="Demo controls"><span aria-hidden="true">⚙</span><span class="long"> Demo controls</span></summary>
+      <div class="menu">
+        <label>Demo phone number
+          <select id="phone" aria-label="Demo phone number"></select>
+        </label>
+        <button class="btn-ghost" id="skip" type="button" title="Sessions idle for 40 minutes are closed">Skip 41 minutes (expire session)</button>
+        <button class="btn-ghost" id="reset" type="button">Reset the whole demo</button>
+        <a class="btn-ghost" href="https://github.com/DanYankho/SMS-chatbot-via-serial-on-raspberry-pi/" target="_blank" rel="noopener">Source code on GitHub ↗</a>
+      </div>
+    </details>
+  </header>
+  <div class="loadbar" id="loadbar" aria-hidden="true"></div>
+  <div class="fatal" id="fatal" role="alert" hidden></div>
+
+  <main>
+    <div class="view" id="view-try">
+      <!-- 1. choose an interface -->
+      <section class="panel" id="chooser" aria-labelledby="choose-title">
+        <div class="panel-body">
+          <h2 id="choose-title" style="font:700 1.4rem/1.25 var(--serif);margin:0">How would you like to try it?</h2>
+          <p class="hint">Village savings groups report their weekly meetings by text message, with no smartphone or internet. Both options below run the same gateway engine and create the same saved report.</p>
+          <div class="choices">
+            <button class="choice" id="pick-form" type="button"><span class="ico" aria-hidden="true">🖥️</span><strong>Web form</strong><span class="d">A guided form with buttons and number fields. Easiest on a computer or smartphone.</span></button>
+            <button class="choice" id="pick-sms" type="button"><span class="ico" aria-hidden="true">💬</span><strong>SMS simulator</strong><span class="d">Type texts and read the replies, exactly as a treasurer on a basic phone would.</span></button>
+          </div>
+          <p class="about">You can switch at any time. All groups, phone numbers and reports are fictional, and everything runs in your browser. <a href="https://github.com/DanYankho/SMS-chatbot-via-serial-on-raspberry-pi/" target="_blank" rel="noopener">Source code</a> · by Danford Mponda.</p>
+        </div>
+      </section>
+
+      <!-- 2a. web form -->
+      <section class="panel" id="panel-form" aria-labelledby="form-title" hidden>
+        <div class="panel-head">
+          <div><h2 id="form-title">Weekly meeting report</h2></div>
+          <button class="link-btn" type="button" data-change>Change interface</button>
+        </div>
+        <ol class="stepper" id="stepper" aria-label="Progress"></ol>
+        <div class="panel-body" id="form-body"></div>
+        <div class="panel-foot" id="form-foot"></div>
+      </section>
+
+      <!-- 2b. sms simulator -->
+      <section class="panel" id="panel-sms" aria-labelledby="sms-title" hidden>
+        <div class="panel-head">
+          <div><h2 id="sms-title">SMS simulator</h2><div class="sub" id="sms-sub"></div></div>
+          <button class="link-btn" type="button" data-change>Change interface</button>
+        </div>
+        <div class="thread" id="thread" aria-live="polite" aria-label="SMS conversation"></div>
+        <form class="compose" id="compose" autocomplete="off">
+          <label class="sr" for="sms-input" style="position:absolute;left:-9999px">Type a text message</label>
+          <input id="sms-input" placeholder="Type a text message, e.g. VSLA" disabled>
+          <button class="btn" type="submit" id="sms-send" disabled>Send</button>
+        </form>
+      </section>
+    </div>
+
+    <div class="view" id="view-reports" hidden>
+      <section class="panel" aria-labelledby="rep-title">
+        <div class="panel-head">
+          <div><h2 id="rep-title">Saved reports</h2><div class="sub">One row per finished report, in the same columns as the field CSV.</div></div>
+          <button class="btn gold" id="download" type="button" style="padding:8px 14px">Download CSV</button>
+        </div>
+        <div class="table-wrap" id="reports"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/pyodide@314.0.8/pyodide.js"></script>
+  <script>
+    "use strict";
+    const MODULES = ["__init__.py", "content.py", "engine.py", "modem.py", "sms.py", "storage.py", "web.py"];
+    const PHONES = ["+265999000001", "+265999000002", "+265999000003"];
+    const SKIP_MS = 41 * 60 * 1000;
+    const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const FRIENDLY = ["Members present", "Shares", "Social fund", "Borrowed", "Repaid", "Interest", "Penalties"];
+
+    let web = null, content = null, ready = false;
+    let state = { sessions: {}, reports: [] };
+    let phone = PHONES[0], skew = 0, view = "try", mode = null; // mode: null | "form" | "sms"
+    const threads = {}, flash = {}, wiz = {};
+
+    const $ = (s) => document.querySelector(s);
+    const pad = (n) => String(n).padStart(2, "0");
+    const nowSec = () => (Date.now() + skew) / 1000;
+    const fmtPhone = (p) => p.replace(/^(\+265)(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3 $4");
+    const fmtClock = (s) => { const d = new Date(s * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+    const fmtStamp = (s) => { const d = new Date(s * 1000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}, ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+    const fmtNum = (v) => Number(v).toLocaleString("en-US");
+    const thread = (p = phone) => (threads[p] ||= []);
+    const session = () => state.sessions[phone];
+
+    // Build an element. Children may be nested arrays; null/false are skipped.
+    function h(tag, props = {}, ...kids) {
+      const el = document.createElement(tag);
+      for (const [k, v] of Object.entries(props)) {
+        if (v == null || v === false) continue;
+        if (k === "class") el.className = v;
+        else if (k === "text") el.textContent = v;
+        else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+        else if (v === true) el.setAttribute(k, "");
+        else el.setAttribute(k, v);
+      }
+      for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+      return el;
+    }
+    // Replace an element's children, dropping null/false so they never print as text.
+    function mount(el, ...nodes) { el.replaceChildren(...nodes.flat(Infinity).filter((n) => n != null && n !== false)); }
+
+    /* ---------- talking to the Python engine ---------- */
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    let queue = Promise.resolve();
+    function later(ms, fn) { queue = queue.then(() => sleep(REDUCED ? 0 : ms)).then(fn); }
+
+    function send(text, via, fast = false) {
+      if (!ready) return { event: "not_ready" };
+      const out = JSON.parse(web.send(phone, text, nowSec()));
+      const p = phone;
+      state = out.state;
+      thread(p).push({ dir: "out", text, via, time: nowSec() });
+      if (out.event === "ignored") thread(p).push({ dir: "note", text: "No reply. With no session open, messages that do not contain “vsla” are ignored." });
+      out.messages.forEach((m, i) => later(fast ? 40 : i === 0 ? 450 : 800, () => { thread(p).push({ dir: "in", ...m, event: out.event, time: nowSec() }); renderThread(); }));
+      if (out.event === "report_saved") flash[p] = { kind: "done", report: state.reports[state.reports.length - 1] };
+      else if (out.event !== "ignored") delete flash[p];
+      renderAll();
+      return out;
+    }
+
+    /* ---------- navigation ---------- */
+    function renderChrome() {
+      $("#view-try").hidden = view !== "try";
+      $("#view-reports").hidden = view !== "reports";
+      $("#nav-try").setAttribute("aria-current", view === "try" ? "page" : "false");
+      $("#nav-reports").setAttribute("aria-current", view === "reports" ? "page" : "false");
+      $("#chooser").hidden = mode !== null;
+      $("#panel-form").hidden = mode !== "form";
+      $("#panel-sms").hidden = mode !== "sms";
+      const sel = $("#phone");
+      if (!sel.options.length) PHONES.forEach((p) => sel.append(h("option", { value: p, text: fmtPhone(p) })));
+      sel.value = phone;
+      $("#sms-sub").textContent = `Texting the gateway from ${fmtPhone(phone)}`;
+      $("#sms-input").disabled = !ready;
+      $("#sms-send").disabled = !ready;
+      $("#sms-input").placeholder = ready ? "Type a text message, e.g. VSLA" : "Loading the Python engine…";
+      $("#count").textContent = state.reports.length ? `(${state.reports.length})` : "";
+    }
+
+    function chooseMode(m) { mode = m; renderAll(); if (m === "sms" && ready) $("#sms-input").focus(); }
+
+    function changeInterface() {
+      if (ready) state = JSON.parse(web.cancel(phone)).state;
+      delete threads[phone]; delete flash[phone]; delete wiz[phone];
+      mode = null;
+      renderAll();
+    }
+
+    /* ---------- web form ---------- */
+    function renderStepper() {
+      const s = session(), done = flash[phone]?.kind === "done";
+      const at = done ? 3 : !s ? -1 : s.step === -1 ? 0 : s.step === 0 ? 1 : 2;
+      mount($("#stepper"), ["Language", "Group", "Report"].map((label, i) =>
+        h("li", { class: i < at ? "done" : i === at ? "active" : "", text: `${i + 1}. ${label}` })));
+    }
+
+    function renderForm() {
+      if (mode !== "form") return;
+      renderStepper();
+      const body = $("#form-body"), foot = $("#form-foot"), s = session(), f = flash[phone];
+
+      if (!s) {
+        if (f?.kind === "done") return renderDone(body, foot, f.report);
+        mount(body,
+          f?.kind === "expired" ? h("div", { class: "banner warn" }, h("strong", { text: "Session expired. " }), "The report was closed after 40 minutes without activity. Nothing was saved.") : null,
+          h("h3", { text: "Report a savings group meeting" }),
+          h("p", { class: "hint", text: "It takes about a minute: choose a language and your group, then answer seven short questions." }));
+        mount(foot, h("button", { class: "btn gold", type: "button", disabled: !ready, onclick: () => send("vsla", "form") }, ready ? "Start a report" : "Loading engine…"));
+        return;
+      }
+
+      if (s.step === -1) {
+        mount(body, h("h3", { text: "Choose a language" }), h("p", { class: "hint", text: "The questions follow your choice." }),
+          h("div", { class: "lang-list" }, Object.entries(content.language_choices).map(([num, key]) =>
+            h("button", { type: "button", onclick: () => send(num, "form") }, content.language_labels[key], h("small", { text: `SMS: reply ${num}` })))));
+        mount(foot);
+        return;
+      }
+
+      if (s.step === 0) {
+        const select = h("select", { class: "big", id: "group", "aria-label": "Savings group",
+          onchange: (e) => { $("#go-group").disabled = !e.target.value; } },
+          h("option", { value: "", disabled: true, selected: true, text: "Select your group…" }),
+          content.group_names.map((name, i) => h("option", { value: i + 1, text: `${i + 1} · ${name}` })));
+        mount(body, h("h3", { text: "Choose your group" }), h("p", { class: "hint", text: "By SMS this is a numbered list the treasurer answers with the group’s number." }),
+          h("label", { class: "sr", for: "group", style: "position:absolute;left:-9999px", text: "Savings group" }), select);
+        mount(foot, h("button", { class: "btn gold", id: "go-group", type: "button", disabled: true, onclick: () => send($("#group").value, "form") }, "Continue"));
+        return;
+      }
+
+      renderQuestion(body, foot, s);
+    }
+
+    function wizard(s) {
+      let w = wiz[phone];
+      if (!w) {
+        // If the report was started elsewhere (SMS), earlier answers are already sent and locked.
+        w = wiz[phone] = { i: s.answers.length, values: [...s.answers, ...Array(7 - s.answers.length).fill("")], error: null };
+      }
+      return w;
+    }
+
+    function renderQuestion(body, foot, s) {
+      const w = wizard(s), i = w.i, locked = s.answers.length;
+      const q = content.questions[s.lang][i], isMoney = i > 0;
+      const input = h("input", { id: "q", inputmode: "numeric", pattern: "[0-9]*", enterkeyhint: i === 6 ? "done" : "next", autocomplete: "off",
+        "aria-describedby": w.error ? "q-err" : null, "aria-invalid": w.error ? "true" : null, value: w.values[i] ?? "",
+        onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); nextQuestion(); } } });
+      mount(body,
+        h("div", { class: "qmeta" }, h("span", { text: `Group: ${s.group} · ${content.language_labels[s.lang]}` }), h("strong", { text: `Question ${i + 1} of 7` })),
+        h("div", { class: "progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "7", "aria-valuenow": String(i) }, h("span", { style: `width:${(i / 7) * 100}%` })),
+        h("label", { class: "qtext", for: "q", text: q }),
+        h("div", { class: w.error ? "bad" : "" }, h("div", { class: "input-row" }, isMoney ? h("span", { class: "prefix", text: "MWK" }) : null, input)),
+        w.error ? h("div", { class: "msg", id: "q-err", role: "alert", text: w.error }) : h("p", { class: "hint", text: isMoney ? "Whole numbers only, in kwacha (MWK). Enter 0 if none." : "Whole numbers only." }));
+      mount(foot,
+        i > locked ? h("button", { class: "btn plain", type: "button", onclick: () => { w.values[i] = $("#q").value.trim(); w.i--; w.error = null; renderForm(); } }, "Back") : null,
+        h("button", { class: "btn gold", type: "button", onclick: nextQuestion }, i === 6 ? "Submit report" : "Next"));
+      input.focus({ preventScroll: true });
+    }
+
+    function nextQuestion() {
+      const s = session(); if (!s) return;
+      const w = wizard(s), v = $("#q").value.trim();
+      w.values[w.i] = v;
+      if (!v) { w.error = "Please enter a number (use 0 if none)."; return renderForm(); }
+      if (!/^[0-9]+$/.test(v)) { w.error = "Digits only: no spaces, commas, decimals or letters."; return renderForm(); }
+      w.error = null;
+      if (w.i < 6) { w.i++; return renderForm(); }
+      submitReport(s, w);
+    }
+
+    function submitReport(s, w) {
+      for (let i = s.answers.length; i < 7; i++) {
+        const out = send(w.values[i], "form", true);
+        if (out.event === "invalid_answer") { w.i = i; w.error = "The gateway rejected this answer. Please enter whole numbers only."; renderForm(); return; }
+      }
+      delete wiz[phone];
+      renderAll();
+    }
+
+    function renderDone(body, foot, r) {
+      const items = [["Group", `${r.group} (${content.language_labels[r.lang]})`],
+        ...FRIENDLY.map((label, i) => [label, i === 0 ? r.answers[i] : `MWK ${fmtNum(r.answers[i])}`])];
+      mount(body,
+        h("div", { class: "banner ok" }, h("strong", { text: "✓ Report received and saved." })),
+        h("dl", { class: "summary" }, items.map(([k, v]) => h("div", {}, h("dt", { text: k }), h("dd", { text: v })))));
+      mount(foot,
+        h("button", { class: "btn plain", type: "button", onclick: () => { view = "reports"; renderAll(); } }, "View reports"),
+        h("button", { class: "btn gold", type: "button", onclick: () => { delete flash[phone]; renderAll(); } }, "New report"));
+    }
+
+    /* ---------- sms simulator ---------- */
+    function renderThread() {
+      if (mode !== "sms") return;
+      const box = $("#thread"), items = thread();
+      mount(box, items.length ? items.map((m) => {
+        if (m.dir === "note") return h("div", { class: "note", text: m.text });
+        if (m.dir === "out") return h("div", { class: "bubble out" }, m.text, h("span", { class: "meta", text: `${fmtClock(m.time)} · sent${m.via === "form" ? " from the form" : ""}` }));
+        const unicode = m.encoding === "UCS-2";
+        return h("div", { class: "bubble in" }, m.text, h("span", { class: "meta" },
+          `${m.length} characters · `, unicode ? h("span", { class: "warn", title: "Contains characters outside the GSM alphabet, so it is sent as Unicode: 70 characters per SMS instead of 160." }, "Unicode") : m.encoding,
+          ` · ${m.segments} SMS`));
+      }) : h("div", { class: "note", text: "Nothing yet. Type VSLA below and press Send." }));
+      box.scrollTop = box.scrollHeight;
+    }
+
+    /* ---------- saved reports ---------- */
+    function renderReports() {
+      const box = $("#reports");
+      if (!state.reports.length) { mount(box, h("div", { class: "empty", text: "No reports yet. Finish a report and it appears here." })); return; }
+      const head = ["Timestamp", ...content.csv_header.slice(0, -1)];
+      mount(box, h("table", {}, h("thead", {}, h("tr", {}, head.map((t) => h("th", { text: t })))),
+        h("tbody", {}, state.reports.map((r) => h("tr", {}, [fmtStamp(r.timestamp), fmtPhone(r.phone), r.lang, r.group, ...r.answers].map((c) => h("td", { text: c })))))));
+    }
+
+    function csvText() {
+      const esc = (v) => (/[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
+      const rows = state.reports.map((r) => [r.phone, r.lang, r.group, ...r.answers, fmtStamp(r.timestamp)]);
+      return [content.csv_header, ...rows].map((row) => row.map(esc).join(",")).join("\r\n") + "\r\n";
+    }
+
+    function renderAll() { renderChrome(); renderForm(); renderThread(); if (content) renderReports(); }
+
+    /* ---------- events ---------- */
+    $("#nav-try").addEventListener("click", () => { view = "try"; renderAll(); });
+    $("#nav-reports").addEventListener("click", () => { view = "reports"; renderAll(); });
+    $("#pick-form").addEventListener("click", () => chooseMode("form"));
+    $("#pick-sms").addEventListener("click", () => chooseMode("sms"));
+    document.querySelectorAll("[data-change]").forEach((b) => b.addEventListener("click", changeInterface));
+    $("#phone").addEventListener("change", (e) => { phone = e.target.value; renderAll(); });
+    $("#compose").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = $("#sms-input"), text = input.value.trim();
+      if (!text || !ready) return;
+      input.value = "";
+      send(text, "sms");
+    });
+    $("#skip").addEventListener("click", () => {
+      if (!ready) return;
+      skew += SKIP_MS;
+      const out = JSON.parse(web.tick(nowSec()));
+      state = out.state;
+      out.expired.forEach((p) => { thread(p).push({ dir: "note", text: "41 minutes pass… the session expired. Text VSLA to start again." }); flash[p] = { kind: "expired" }; delete wiz[p]; });
+      if (!out.expired.length) thread().push({ dir: "note", text: "41 minutes pass… there was no open session to expire." });
+      $("#controls").open = false;
+      renderAll();
+    });
+    $("#reset").addEventListener("click", () => {
+      if (!ready) return;
+      state = JSON.parse(web.reset()).state; skew = 0; mode = null; view = "try";
+      for (const o of [threads, flash, wiz]) for (const k of Object.keys(o)) delete o[k];
+      $("#controls").open = false;
+      renderAll();
+    });
+    $("#download").addEventListener("click", () => {
+      const url = URL.createObjectURL(new Blob(["\ufeff" + csvText()], { type: "text/csv;charset=utf-8" }));
+      const a = h("a", { href: url, download: "vsla_reports_demo.csv" });
+      document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+    document.addEventListener("click", (e) => { const d = $("#controls"); if (d.open && !d.contains(e.target)) d.open = false; });
+
+    /* ---------- start the Python engine in the background ---------- */
+    const t0 = performance.now();
+    const engineEl = $("#engine");
+    const ticker = setInterval(() => {
+      const secs = Math.round((performance.now() - t0) / 1000);
+      engineEl.textContent = secs < 8 ? "Loading Python…" : `Loading Python (first visit only)… ${secs}s`;
+      engineEl.title = "Downloading about 6 MB once. Your browser keeps a copy, so later visits start in seconds.";
+    }, 1000);
+
+    function fail(message) {
+      clearInterval(ticker);
+      engineEl.textContent = "Engine unavailable"; engineEl.className = "engine error";
+      $("#loadbar").hidden = true;
+      const fatal = $("#fatal"); fatal.textContent = message; fatal.hidden = false;
+      renderAll();
+    }
+
+    async function boot() {
+      if (typeof loadPyodide !== "function") throw new Error("The Pyodide script did not load.");
+      const [py, sources] = await Promise.all([
+        loadPyodide(),
+        Promise.all(MODULES.map(async (name) => {
+          const res = await fetch(`src/sms_gateway/${name}`);
+          if (!res.ok) throw new Error(`Could not load ${name} (${res.status})`);
+          return [name, await res.text()];
+        })),
+      ]);
+      py.FS.mkdirTree("/app/sms_gateway");
+      for (const [name, text] of sources) py.FS.writeFile(`/app/sms_gateway/${name}`, text);
+      py.runPython("import sys; sys.path.insert(0, '/app')");
+      web = py.pyimport("sms_gateway.web");
+      const data = JSON.parse(web.reset());
+      content = data.content; state = data.state; ready = true;
+      clearInterval(ticker);
+      engineEl.textContent = "Engine ready ✓"; engineEl.className = "engine ready";
+      $("#loadbar").hidden = true;
+      console.info(`Engine ready in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+      renderAll();
+      setTimeout(() => { engineEl.hidden = true; }, 4000);
+    }
+
+    renderAll();
+    boot().catch((err) => {
+      console.error(err);
+      fail(location.protocol === "file:"
+        ? "Browsers block loading the Python files from a file:// address. Run “python -m http.server” in the project folder and open http://localhost:8000."
+        : "The Python engine could not be loaded. Check your internet connection and reload the page.");
+    });
+  </script>
+</body>
+</html>
