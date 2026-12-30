@@ -92,6 +92,7 @@ The modem adapter is unit-tested against a fake serial port. Try it with your ow
 
 1. Put these files in the root of the repository (if it already holds the original bot script, move that into a folder such as `original/` first).
 2. In the repository, open **Settings → Pages**, choose **Deploy from a branch**, then `main` and `/ (root)`.
+   The empty `.nojekyll` file in the repo root must be committed too: without it GitHub Pages skips files whose names start with an underscore, including `__init__.py`, and the demo fails to load with a 404.
 3. After a minute the demo is live at `https://<your-username>.github.io/<repository-name>/`.
 
 ## Notes
